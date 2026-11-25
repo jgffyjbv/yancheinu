@@ -12,6 +12,7 @@
 import { esc, clean, field, assetText } from './lib.js';
 import { strikes, strike } from './stats.js';
 
+import { botSignals } from './botsignals.js';
 const PER_IP_HOUR = 5;     // messages one connection may send in an hour
 const PER_DAY = 200;       // messages the site accepts in a day, all together
 // Emails in a day. The Cloudflare account's sending allowance (about 200 a day) is shared with other websites,
@@ -43,6 +44,7 @@ export function spamScore(f) {
   if (ADS.test(all)) s += 3;
   if (/https?:|www\.|\.[a-z]{2,10}\//i.test(f.name)) s += 4;
   if (LATIN.test(all)) s += 4;
+  for (const [n] of botSignals({ name: f.name, email: f.email, phone: f.phone, text: f.message })) s += n;   // shared bot signals (Nov 25 2026), see botsignals.js
   if (DIACRITICS.test(f.name + ' ' + f.message)) s += 1;
   return s;
 }
