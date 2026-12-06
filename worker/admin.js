@@ -8,10 +8,11 @@ import { DAY, esc, clean, secure, json, hmac, same, plain, field, cleanInline, c
 import { unitsFor, readSeo } from './pages.js';
 import { AUDIENCES, audienceOf, getPost, postMeta, rebuildIndex, published, drafts } from './blog.js';
 import { notify } from './contact.js';
+import { mailBooking } from './booking.js';
 import { getGuide, guideMeta, rebuildGuideIndex, liveGuides, draftGuides, makeChecklists, makeGuidePdf } from './guides.js';
 import { report, strikes, strike, today } from './stats.js';
 
-export const ADMIN_VERSION = '4';
+export const ADMIN_VERSION = '5';
 const LOGIN_TRIES = 8;
 const SUPPORT = { label: 'bhwebs.com/support', href: 'https://bhwebs.com/support' };
 
@@ -115,7 +116,7 @@ table.list .bar{display:block;height:5px;border-radius:3px;background:#C2D3C3;ma
 `;
 const html = (title, body) => new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${esc(title)} · Yancheinu</title><link rel="icon" type="image/svg+xml" href="/favicon.svg"><style>${ADMIN_CSS}</style></head>${body}</html>`, { headers: secure({ 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }) });
 
-const NAV = [['/admin', 'Start'], ['/admin/messages', 'Messages'], ['/admin/pages', 'Pages'], ['/admin/guides', 'Free Guides'], ['/admin/blog', 'Blog'], ['/admin/visitors', 'Visitors']];
+const NAV = [['/admin', 'Start'], ['/admin/bookings', 'Bookings'], ['/admin/messages', 'Messages'], ['/admin/pages', 'Pages'], ['/admin/guides', 'Free Guides'], ['/admin/blog', 'Blog'], ['/admin/visitors', 'Visitors']];
 function shell(title, active, body, { page = '', data = null } = {}) {
   return html(title, `<body data-page="${esc(page)}"><div class="top"><div><strong>Yancheinu · website</strong><nav>${NAV.map(([href, label]) => `<a href="${href}"${href === active ? ' class="on"' : ''}>${label}</a>`).join('')}<a href="/" target="_blank" rel="noopener">View the website ↗</a></nav></div><form method="post" action="/admin/logout"><button>Sign out</button></form></div><main>${body}</main>${data ? `<script type="application/json" id="data">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>` : ''}<script src="/assets/admin/admin.js?v=${ADMIN_VERSION}" defer></script></body>`);
 }
@@ -167,6 +168,28 @@ async function visitorsPage(env) {
       ${listBox('Countries', r.countries, (x) => esc(countryName(x.name)))}
     </div>
     <p class="meta">Nothing personal is stored: no names, no addresses, no cookies. To see how an advertisement is doing, give it its own link ending in <b>?utm_source=</b> and a name, for example <b>yancheinu.com/kallahs?utm_source=kallah-ad</b> — it then appears by that name under "Where visitors came from".</p>`, { page: 'visitors' });
+}
+
+/* ------------------------------ bookings ------------------------------ */
+async function bookingsPage(env) {
+  let rows = [];
+  try { rows = (await env.DB.prepare('SELECT * FROM bookings ORDER BY start DESC LIMIT 300').all()).results; }
+  catch (e) { return shell('Bookings', '/admin/bookings', '<h1>Bookings</h1><p class="help err">The bookings could not be read just now. Please try again in a minute.</p>', { page: 'bookings' }); }
+  const at = (iso) => { try { return new Date(iso).toLocaleString('en-US', { timeZone: 'America/New_York', weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }); } catch (e) { return iso; } };
+  const now = new Date().toISOString();
+  const box = (b) => {
+    const tel = String(b.phone || '').replace(/[^\d+]/g, '');
+    const reach = [b.email ? `<a href="mailto:${esc(b.email)}">${esc(b.email)}</a>` : '', b.phone ? (tel ? `<a href="tel:${esc(tel)}">${esc(b.phone)}</a>` : esc(b.phone)) : ''].filter(Boolean).join(' · ');
+    const mail = String(b.mail || '');
+    const note = mail.startsWith('sent') ? '<p class="meta mail-ok">✓ Emailed to you, with a calendar invitation</p>' : mail === 'sending' ? '<p class="meta">Being emailed to you…</p>' : `<p class="meta mail-bad">Not emailed to you (${esc(mail)}) — this page is your copy.</p>`;
+    return `<div class="box"${b.start < now ? ' style="opacity:.6"' : ''}><div class="row" style="justify-content:space-between;align-items:baseline"><p class="who" dir="auto">${esc(b.name || 'Someone')}</p><p class="meta" style="margin:0"><b>${esc(at(b.start))}</b></p></div>
+      <p class="meta" style="margin:4px 0 0">${b.choice ? `<span class="tag">${esc(b.choice)}</span>` : ''}${reach}</p>
+      ${b.notes ? `<p class="msgtext" dir="auto">${esc(b.notes)}</p>` : ''}
+      <p class="meta" style="margin:8px 0 0"><a href="https://cal.com/booking/${esc(b.uid)}" target="_blank" rel="noopener">See it on Cal.com ↗</a></p>${note}</div>`;
+  };
+  const top = `<h1>Bookings</h1><p class="help">Every appointment booked on your <a href="/book" target="_blank" rel="noopener">Book an Appointment</a> page, newest date first (past ones are faded). Each one is also emailed to <b>${esc(env.CONTACT_TO || 'you')}</b> with a calendar invitation and an "Add to Google Calendar" button.</p>
+     <div class="row"><button class="act" data-test-booking>Send me a sample booking email</button><span class="status" id="status" role="status"></span></div>`;
+  return shell('Bookings', '/admin/bookings', top + (rows.length ? rows.map(box).join('') : '<p class="empty">No bookings yet. When someone books on the website, it appears here.</p>'), { page: 'bookings' });
 }
 
 /* ------------------------------ messages ------------------------------ */
@@ -252,6 +275,7 @@ export async function admin(request, env, url) {
   }
 
   if (path === '/admin/visitors') return visitorsPage(env);
+  if (path === '/admin/bookings') return bookingsPage(env);
   if (path === '/admin/messages') return messagesPage(env, url.searchParams.get('spam') === '1');
 
   if (path === '/admin/pages') {
@@ -367,6 +391,13 @@ async function adminAction(request, env, { path, origin }) {
   const body = tooLong ? null : await readJson(request);
   if (!body) return json({ ok: false, message: tooLong ? 'That is too long to save in one piece. Please shorten it, or split it into two articles.' : 'Nothing was received. Please try again.' }, tooLong ? 413 : 400);
 
+  if (path === '/admin/api/test-booking') {
+    if ((await strikes(env, 'test-mail')) >= 6) return json({ ok: false, message: 'Several test emails were sent in the last hour. Please check your inbox, and the Spam folder, before sending another.' }, 429);
+    await strike(env, 'test-mail', 3600);
+    const start = new Date(Date.now() + 2 * DAY * 1000); start.setUTCHours(19, 0, 0, 0);   // 2 PM in New York
+    const r = await mailBooking(env, { uid: 'sample-' + Date.now(), choice: '1:1 Coaching Session', title: 'Sample booking', start: start.toISOString(), end: new Date(start.getTime() + 3600000).toISOString(), name: 'Sample Person', email: '', phone: '718-555-0100', notes: 'This is only a sample.', location: '', status: 'accepted' }, { test: true });
+    return r.ok ? json({ ok: true, message: `Sent. It should be in ${env.CONTACT_TO} within a minute or two — if not, look in the Spam folder.` }) : json({ ok: false, message: 'The sample email did not go out: ' + r.note }, 502);
+  }
   if (path === '/admin/api/test-mail') {
     // a handful an hour is plenty for checking; the email allowance is shared with other websites
     if ((await strikes(env, 'test-mail')) >= 6) return json({ ok: false, message: 'Several test emails were sent in the last hour. Please check your inbox, and the Spam folder, before sending another.' }, 429);

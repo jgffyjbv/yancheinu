@@ -283,6 +283,7 @@
     f.loading = 'lazy';
     slot.appendChild(f);
     title.textContent = 'Pick a time — ' + card.getAttribute('data-label');
+    current = card.getAttribute('data-label');
     cards.forEach(function(c){ c.classList.toggle('is-active', c === card); });
     step2.hidden = false;
     step2.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -293,6 +294,40 @@
     if (!card) return;
     e.preventDefault();
     open(card);
+  });
+
+  // When a booking is finished inside the calendar, Cal.com tells this page. Pass it on to the website, which
+  // keeps it and emails Mrs. Eisenbach (worker/booking.js). Cal.com's own emails depend on her Cal.com settings.
+  var current = '';
+  var told = {};
+  function tell(b){
+    try {
+      var x = new XMLHttpRequest();
+      x.open('POST', '/api/booking', true);
+      x.setRequestHeader('Content-Type', 'application/json');
+      x.send(JSON.stringify(b));
+    } catch (err) {}
+  }
+  window.addEventListener('message', function(e){
+    var m = e.data;
+    if (!m || typeof m !== 'object' || m.originator !== 'CAL') return;
+    if (e.origin.indexOf('cal.com') === -1) return;
+    if (m.type !== 'bookingSuccessfulV2' && m.type !== 'bookingSuccessful') return;
+    var d = m.data || {};
+    var bk = d.booking || d;
+    var uid = bk.uid || d.uid;
+    if (!uid || told[uid]) return;
+    told[uid] = true;
+    var r = bk.responses || {};
+    var nm = r.name;
+    if (nm && typeof nm === 'object') nm = [nm.firstName, nm.lastName].join(' ');
+    var att = (bk.attendees && bk.attendees[0]) || {};
+    tell({
+      uid: uid, choice: current, title: bk.title || d.title || '',
+      start: bk.startTime || d.startTime || d.date || '', end: bk.endTime || d.endTime || '',
+      name: nm || att.name || '', email: r.email || att.email || '', phone: r.phone || r.attendeePhoneNumber || '',
+      notes: r.notes || bk.description || '', location: typeof bk.location === 'string' ? bk.location : '', status: bk.status || d.status || ''
+    });
   });
 
   if (reset) reset.addEventListener('click', function(){

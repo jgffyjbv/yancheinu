@@ -24,6 +24,21 @@
     say((r && r.message) || 'That did not work. Please try again.', true);
   }
 
+  if (page === 'bookings') {
+    var bBtn = document.querySelector('[data-test-booking]');
+    if (bBtn) {
+      bBtn.addEventListener('click', function () {
+        bBtn.disabled = true;
+        say('Sending…');
+        post('/admin/api/test-booking', {}).then(function (r) {
+          bBtn.disabled = false;
+          if (!r.ok) { fail(r); return; }
+          say(r.message || 'Sent.');
+        }).catch(function () { bBtn.disabled = false; say('No connection. Please try again.', true); });
+      });
+    }
+  }
+
   if (page === 'messages') {
     var testBtn = document.querySelector('[data-test-mail]');
     if (testBtn) {

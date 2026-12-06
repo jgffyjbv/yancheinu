@@ -4,6 +4,7 @@
  * The pages themselves are plain HTML files in this repository. This Worker serves them and adds four things:
  *   /api/chat   the receptionist chat                              (chat.js)
  *   /api/contact the Contact page's form: saved, then emailed      (contact.js)
+ *   /api/booking a booking made on the Book page: saved, then emailed (booking.js)
  *   /admin      the owner's screens: wording, blog, visitors       (admin.js)
  *   /blog/…     articles written in /admin                         (blog.js)
  *   /guides/…   free guides written in /admin, and their PDFs       (guides.js)
@@ -14,6 +15,7 @@
  */
 import { handleChat } from './chat.js';
 import { handleContact } from './contact.js';
+import { handleBooking } from './booking.js';
 import { admin, ADMIN_VERSION } from './admin.js';
 import { esc, kvJson, signedIn, pagePath, assetText } from './lib.js';
 import { unitsFor, render, applySeo } from './pages.js';
@@ -147,6 +149,7 @@ export default {
     const path = url.pathname;
     if (path === '/api/chat') return handleChat(request, env);
     if (path === '/api/contact') return handleContact(request, env, ctx);
+    if (path === '/api/booking') return handleBooking(request, env, ctx);
 
     const inAdmin = path === '/admin' || path.startsWith('/admin/');
     try {
