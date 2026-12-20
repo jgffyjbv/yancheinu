@@ -222,9 +222,13 @@ calendar inline.
 Neither event has a price set in Cal.com, so both book free and the session is
 invoiced separately. Adding payment is a Cal.com setting, not a site change.
 
-The four package / follow-up cards open the 15-minute calendar with the choice
-in the booking notes. The prices on the cards are hers, saved in /admin — don't
-edit the price lines in `book.html`, or her saved changes stop applying.
+The three package cards (Family, Singles, Divorcees) open the one-hour session
+calendar (`.../11`) with the package in the booking notes. The prices on the cards
+are hers, saved in /admin — don't edit the price lines in `book.html`, or her saved
+changes stop applying. The "15-Minute Call for Existing Clients" card was taken off
+Dec 20 2026 at her request (ticket BH-261220-CRSHN); it is in git history (70c5d1b)
+if she wants it back. The Step-2 heading (`#booking-title`) is `data-noedit`: the page
+script fills it, so it must not be a saved /admin piece.
 
 ---
 

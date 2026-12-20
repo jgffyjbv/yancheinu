@@ -393,6 +393,8 @@ strong{color:var(--ink);font-weight:800}
 .booking-choice:hover{border-color:var(--sage);color:inherit}
 .booking-choice.is-active{border-color:var(--forest);box-shadow:var(--shadow);transform:translateY(-5px)}
 .booking-choice__meta{font-weight:800;color:var(--forest);font-size:.95rem;margin-bottom:12px}
+/* an odd number of choices: the last one sits centred on its own row instead of leaving a gap (wide screens) */
+@media (min-width:921px){#booking-choices>.booking-choice:last-child:nth-child(odd){grid-column:1/-1;justify-self:center;width:calc(50% - 13px)}}
 .badge--free{
   position:absolute;top:22px;right:22px;
   background:var(--autumn);border-color:var(--autumn);color:#FBF8EF;
