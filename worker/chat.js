@@ -2,6 +2,7 @@
  * The receptionist chat: POST /api/chat.
  */
 import { getGuideIndex, guidesForChat } from './guides.js';
+import { desk } from './botdesk.mjs'; // the checks every bot shares (bot-desk, Dec 23 2026)
 
 // Workers AI model. Swap here if it's ever deprecated — `npx wrangler ai models`
 // lists what's current. A cheaper fallback: @cf/meta/llama-3.1-8b-instruct-fp8
@@ -114,7 +115,7 @@ function json(data, status = 200) {
   });
 }
 
-async function chat(request, env) {
+async function chat(request, env, ctx) {
   let body;
   try {
     body = await request.json();
@@ -134,8 +135,13 @@ async function chat(request, env) {
     return json({ reply: FALLBACK }, 400);
   }
 
+  // Codes and counts only for the owner's overview (desk.keep): no word, name or address of a visitor is kept
+  const t0 = Date.now(), ip = request.headers.get('CF-Connecting-IP') || '';
+  const keep = (f) => { if (ctx && env.CONTENT) ctx.waitUntil(desk.keep(env.CONTENT, Object.assign({ bot: 'yancheinu', ip, turns: history, ms: Date.now() - t0 }, f))); };
+
   // Turn away obvious attempts to extract the instructions before spending a call.
   if (INJECTION_RE.test(history[history.length - 1].content)) {
+    keep({});
     return json({ reply: DECLINE });
   }
 
@@ -154,16 +160,19 @@ async function chat(request, env) {
     });
     const said = result && (result.response || result.result || (result.choices && result.choices[0] && result.choices[0].message && result.choices[0].message.content));
     const reply = String(said || '').replace(/<think>[\s\S]*?<\/think>/gi, '').replace(/\*\*([^*]+)\*\*/g, '$1').trim();
+    const blocked = !reply ? [] : looksLeaked(reply) ? [{ code: 'leak', level: 'block' }] : desk.stopped(reply, { known: system + MORE_RULES + '\n' + history.map((m) => m.content).join('\n'), ours: system });
+    keep({ blocked, failed: !reply });
     if (!reply) return json({ reply: FALLBACK });
-    if (looksLeaked(reply)) return json({ reply: DECLINE });
+    if (blocked.length) return json({ reply: blocked[0].code === 'leak' ? DECLINE : FALLBACK });
     return json({ reply });
   } catch (err) {
     console.error('chat failed', err && err.message);
+    keep({ failed: true });
     return json({ reply: FALLBACK }, 200);
   }
 }
 
-export function handleChat(request, env) {
+export function handleChat(request, env, ctx) {
   if (request.method !== 'POST') return json({ reply: FALLBACK }, 405);
-  return chat(request, env);
+  return chat(request, env, ctx);
 }

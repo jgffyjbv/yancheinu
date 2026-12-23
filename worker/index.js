@@ -147,7 +147,7 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const path = url.pathname;
-    if (path === '/api/chat') return handleChat(request, env);
+    if (path === '/api/chat') return handleChat(request, env, ctx);
     if (path === '/api/contact') return handleContact(request, env, ctx);
     if (path === '/api/booking') return handleBooking(request, env, ctx);
 
