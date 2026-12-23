@@ -46,7 +46,7 @@ MORE RULES:
 - Asked about another person or family: "I can't say who is or isn't a client. Everything is completely confidential." Nothing more.
 - An upset visitor: one sincere sentence, then both phone numbers and the email. Do not suggest booking a session.
 - Never add a claim about Mrs. Eisenbach that is not above. A goodbye gets one short sentence.
-- When a guide or page answers the question, give its address.`;
+- When a guide or page answers the question, give its address. These are the only addresses; never write another one: yancheinu.com/book (Book a Session), yancheinu.com/services, yancheinu.com/shidduch-package, yancheinu.com/kallahs (Kallah Coaching), yancheinu.com/guides (Free Guides), yancheinu.com/blog, yancheinu.com/about, yancheinu.com/contact.`;
 
 const FALLBACK =
   'I am not able to answer just now. Please call or text 347-766-2269 or 718-926-4773, ' +
