@@ -78,6 +78,7 @@ export function botSignals(f, already) {
     if (letters && BLOCKED_NAMES.indexOf(letters) !== -1) add(10, "blocked-name");
     const digits = String(f.phone || "").replace(/\D/g, "");
     if (digits && BLOCKED_PHONES.indexOf(digits) !== -1) add(10, "blocked-phone");
+    if (/^test(?:\s+(?:user|test))?$/i.test(name) && digits === "79990000000") add(10, "test-form-probe");
     if (BLOCKED_HOSTS.test([f.email, f.site].filter(Boolean).join(" "))) add(10, "blocked-sender");
 
     if (BOT_BRANDS.test(business) && !had(/brand/)) add(2, "brand-as-business");
